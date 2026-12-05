@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CHASCOMÚS FRONTERA</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="crt"></div>
+
+<main id="inicio" class="pantalla activa">
+  <div class="portada">
+    <div class="led-fila"><i class="led"></i><i class="led a"></i><i class="led r"></i><small>PUESTO DE CONTROL Nº 1 · RUTA 2 · ACCESO A CHASCOMÚS</small></div>
+    <h1>CHASCOMÚS<br>FRONTERA</h1>
+    <p class="sub">“La frontera no perdona errores.”</p>
+    <p class="intro">Marzo de 2031. Un virus desconocido avanza por la provincia. El gobierno cierra los accesos a Chascomús y te asigna una garita, un sello y un reglamento que cambia cada mañana. Cada persona que llega es una decisión. Cada decisión tiene un costo. <span class="cursor">▌</span></p>
+    <nav class="menu">
+      <button class="btn" id="bNueva">NUEVA PARTIDA</button>
+      <button class="btn" id="bContinuar">CONTINUAR</button>
+      <button class="btn" id="bComo">CÓMO JUGAR</button>
+      <button class="btn" id="bConfig">CONFIGURACIÓN</button>
+      <button class="btn" id="bIdioma">ENGLISH</button>
+    </nav>
+    <p class="pista">Proyecto de 7° año · Escuela Técnica</p>
+  </div>
+</main>
+
+<main id="juego" class="pantalla">
+  <canvas id="lienzo"></canvas><div id="mira"></div>
+  <header class="top">
+    <span id="hDia"></span><span id="hFecha"></span><span id="hAlerta" class="alerta"></span><span id="hCola"></span>
+    <span class="grupo"><button class="btn chico" id="bReglas">REGLAMENTO</button><button class="btn chico" id="bSonido">SONIDO</button><button class="btn chico" id="bMenu">MENÚ</button></span>
+  </header>
+  <div id="boletin"></div><div id="aviso"></div>
+  <div id="verdocs" class="oculto"><div id="docs"></div><button class="btn" id="bCerrarDocs">CERRAR (Q)</button></div>
+  <footer class="acciones">
+    <button class="btn ok" data-a="permitir">PERMITIR INGRESO</button>
+    <button class="btn warn" data-a="cuarentena">ENVIAR A CUARENTENA</button>
+    <button class="btn mal" data-a="rechazar">RECHAZAR INGRESO</button>
+  </footer>
+  <div id="legado"><div id="indicadores"></div><div id="contadores"></div><div id="ficha"></div><p id="ayuda"></p></div>
+</main>
+
+<div id="modal" class="modal oculto">
+  <div class="caja"><h2 id="mTitulo"></h2><div id="mCuerpo"></div><div id="mBotones"></div></div>
+</div>
+<script src="models.js"></script>
+<script src="escena.bundle.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

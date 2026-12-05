@@ -1,0 +1,26 @@
+# Dependencies (reinstall with `npm ci`)
+node_modules/
+
+# Build output (regenerate with `npm run build`)
+dist/
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+*.tmp
+*.bak
+*.swp
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local backups / archives
+*-BACKUP-*/
+backups/

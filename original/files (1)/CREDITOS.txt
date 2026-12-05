@@ -1,0 +1,6 @@
+CHASCOMÚS FRONTERA 2.0 — 3D con Three.js (MIT, https://threejs.org)
+Personaje: "Xbot" (Mixamo / Adobe), tomado de los ejemplos de three.js. Modelo provisional: sirve para viajeros y fila; se le agregan cara, pelo, barbijo, lentes y gorra por código.
+Verificá las condiciones de uso de Mixamo antes de publicar el juego fuera de la escuela.
+Recompilar tras editar src/escena.js:  npm install && npm run build   (genera escena.bundle.js)
+Cambiar el modelo: reemplazar modelos/Xbot.glb y regenerar models.js (base64 del .glb en window.MODELO_VIAJERO).
+Abrir index.html con doble clic (no necesita servidor).
