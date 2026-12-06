@@ -36,7 +36,7 @@ export const ORIGINS = [
 
 export const DESTINATIONS = [
   'center', 'gandara', 'lagoon', 'hospital', 'industrial', 'parqueGirado',
-  'costanera', 'busTerminal', 'market', 'technicalSchool'
+  'costanera', 'busTerminal', 'market', 'trainingCenter'
 ];
 
 export const MOTIVES = [

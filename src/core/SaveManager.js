@@ -1,18 +1,10 @@
+import { DEFAULT_SETTINGS, normalizeSettings } from './settings.js';
+
 const SAVE_KEY = 'chascomusFrontera_v3';
 const SETTINGS_KEY = 'chascomusFrontera_v3_settings';
 const ENDINGS_KEY = 'chascomusFrontera_v3_endings';
 
-export const DEFAULT_SETTINGS = {
-  lang: 'es',
-  master: 0.7,
-  music: 0.45,
-  sfx: 0.8,
-  muted: false,
-  sensitivity: 1,
-  subtitles: true,
-  grain: true,
-  reducedMotion: false
-};
+export { DEFAULT_SETTINGS };
 
 export class SaveManager {
   constructor() {
@@ -34,7 +26,7 @@ export class SaveManager {
     if (!this.available) return { ...DEFAULT_SETTINGS };
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
-      return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+      return normalizeSettings(raw ? JSON.parse(raw) : {});
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
@@ -43,7 +35,7 @@ export class SaveManager {
   saveSettings(settings) {
     if (!this.available) return;
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(normalizeSettings(settings)));
     } catch (err) {
       console.warn('Could not save settings', err);
     }

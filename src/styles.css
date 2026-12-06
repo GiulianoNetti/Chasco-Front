@@ -230,6 +230,36 @@ button:focus-visible { outline: 1px solid var(--amber-bright); outline-offset: 3
   vertical-align: middle;
 }
 
+/* Pointer-capture hint: shown only while the game is live and the cursor is free. */
+.pointer-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  z-index: 21;
+  padding: 7px 14px;
+  background: rgba(4, 7, 9, 0.72);
+  border: 1px solid var(--line);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.25s var(--ease);
+}
+.pointer-hint::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 8px;
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber);
+  vertical-align: middle;
+}
+.pointer-hint.hidden { display: none; }
+
 /* ── HUD shared ──────────────────────────────────────────────────────────── */
 
 .hud { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
@@ -912,6 +942,7 @@ kbd {
 .howto-list p { margin: 0; font-family: var(--font-type); font-size: 12.5px; line-height: 1.6; }
 .credits-body { position: relative; padding: 22px 34px 0; }
 .credits-body p { margin: 0 0 12px; font-family: var(--font-type); font-size: 13px; line-height: 1.6; }
+.credits-studio { color: var(--amber-bright); letter-spacing: 0.04em; }
 .credits-note { margin-top: 22px !important; padding-top: 14px; border-top: 1px solid rgba(23, 22, 15, 0.22); font-size: 10px !important; color: #5c543d; }
 
 .endings-paper { width: min(900px, 94vw); }
@@ -1495,6 +1526,20 @@ input[type='range']::-moz-range-thumb { width: 12px; height: 12px; background: v
 .toggle-row input:checked + i::after { transform: translateX(20px); background: var(--amber-bright); }
 .sound-test { margin-top: 10px; padding: 6px 10px; font-size: 8px; }
 .settings-hint { margin: 8px 0 0; font-size: 8px; line-height: 1.6; color: var(--ink-faint); }
+.segment-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.segment {
+  flex: 1 1 auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: none;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.segment:hover { border-color: var(--line-strong); color: var(--ink); }
+.segment.active { border-color: var(--amber); color: var(--amber-bright); background: rgba(215, 169, 74, 0.1); }
 .lang-switch { display: flex; gap: 8px; }
 .lang-switch button { padding: 7px 14px; border: 1px solid var(--line); background: none; font-size: 9px; letter-spacing: 0.14em; color: var(--ink-dim); cursor: pointer; }
 .lang-switch button.active { border-color: var(--amber); color: var(--amber-bright); background: rgba(215, 169, 74, 0.1); }

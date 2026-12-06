@@ -8,7 +8,7 @@ Este documento es la referencia permanente para cualquier persona o agente que t
 - **Estudio / marca:** **SultXy**. La marca aparece de forma discreta y coherente en título, carga, créditos, metadata y documentación.
 - **Título principal:** `CHASCOMÚS FRONTERA`. No se traduce.
 - **Tono:** thriller burocrático y humano, decadencia costera, lluvia, burocracia, miedo y culpa. Ficción. Ninguna institución real debe quedar implicada.
-- **Prohibido:** cualquier referencia a escuela, colegio, escuela técnica, séptimo año, profesor, materia, trabajo práctico, evaluación, prototipo educativo o "ámbito educativo" en la experiencia del jugador, el README de producto o los créditos. El archivo histórico `original/` puede conservarse como archivo, pero no se publica ni se usa como texto de producto.
+- **Prohibido:** toda referencia al origen educativo del proyecto — escuela, colegio, séptimo año, profesor, materia, trabajo práctico, evaluación, prototipo educativo o "ámbito educativo" — en la experiencia del jugador, el README de producto o los créditos. La ficción puede mencionar una escuela como lugar del mundo; lo que no se admite es presentar el juego como trabajo escolar. El archivo histórico `original/` puede conservarse como archivo, pero no se publica ni se usa como texto de producto.
 
 ## 2. Stack y comandos
 

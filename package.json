@@ -1,9 +1,9 @@
 {
-  "name": "chascomus-frontera",
-  "version": "3.0.0",
+  "name": "sultxy-chascomus-frontera",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
-  "description": "Chascomús Frontera — a border health inspection survival game.",
+  "description": "Chascomús Frontera — a border health inspection survival game by SultXy.",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",

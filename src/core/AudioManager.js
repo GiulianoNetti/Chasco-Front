@@ -24,11 +24,14 @@ export class AudioManager {
     const master = this.settings.muted ? 0 : Math.pow(clamp(this.settings.master, 0, 1), 1.4);
     const music = Math.pow(clamp(this.settings.music, 0, 1), 1.25);
     const sfx = Math.pow(clamp(this.settings.sfx, 0, 1), 1.2);
+    const ambience = Math.pow(clamp(this.settings.ambience, 0, 1), 1.15);
+    const ui = Math.pow(clamp(this.settings.ui, 0, 1), 1.2);
     this.bus.master.gain.cancelScheduledValues(now);
     this.bus.master.gain.linearRampToValueAtTime(master, now + 0.08);
     this.bus.music.gain.linearRampToValueAtTime(music * 0.42, now + 0.08);
     this.bus.sfx.gain.linearRampToValueAtTime(sfx * 0.72, now + 0.08);
-    this.bus.ambience.gain.linearRampToValueAtTime(sfx * 0.55, now + 0.08);
+    this.bus.ambience.gain.linearRampToValueAtTime(ambience * 0.55, now + 0.08);
+    this.bus.ui.gain.linearRampToValueAtTime(ui * 0.5, now + 0.08);
   }
 
   init(scene = 'menu') {
@@ -56,10 +59,12 @@ export class AudioManager {
       const music = ctx.createGain();
       const sfx = ctx.createGain();
       const ambience = ctx.createGain();
+      const ui = ctx.createGain();
       music.connect(master);
       sfx.connect(master);
       ambience.connect(master);
-      this.bus = { master, music, sfx, ambience, compressor };
+      ui.connect(master);
+      this.bus = { master, music, sfx, ambience, ui, compressor };
       this.noiseBuffer = this._makeNoise(3);
       this._buildAmbience();
       this._buildMusic();
@@ -277,8 +282,8 @@ export class AudioManager {
 
   ui() {
     if (!this.ctx) return;
-    this._tone({ freq: 880, duration: 0.045, type: 'square', gain: 0.025 });
-    this._noise({ duration: 0.03, gain: 0.02, freq: 3000, type: 'highpass' });
+    this._tone({ freq: 880, duration: 0.045, type: 'square', gain: 0.05, target: 'ui' });
+    this._noise({ duration: 0.03, gain: 0.04, freq: 3000, type: 'highpass', target: 'ui' });
   }
 
   paper() {

@@ -46,6 +46,7 @@ export class UI {
     this.overlay = document.getElementById('overlay');
     this.hud = document.getElementById('hud');
     this.prompt = document.getElementById('prompt');
+    this.pointerHint = document.getElementById('pointer-hint');
     this.toasts = document.getElementById('toasts');
     this.loading = document.getElementById('loading');
 
@@ -635,6 +636,16 @@ export class UI {
     }
   }
 
+  setPointerHint(visible) {
+    if (!this.pointerHint) return;
+    const show = Boolean(visible);
+    this.pointerHint.classList.toggle('hidden', !show);
+    if (show) {
+      const text = this.locale.t('hud.pointerHint');
+      if (this.pointerHint.textContent !== text) this.pointerHint.textContent = text;
+    }
+  }
+
   handleDecision(action) {
     const documentsOpen = this.stack.some((entry) => entry.kind === 'documents');
     if (!this.decisionEnabled && !documentsOpen) {
@@ -1162,7 +1173,9 @@ export class UI {
           <h3>${esc(t('settings.audio'))}</h3>
           ${this._rangeRow('master', t('settings.master'), s.master)}
           ${this._rangeRow('music', t('settings.music'), s.music)}
+          ${this._rangeRow('ambience', t('settings.ambience'), s.ambience)}
           ${this._rangeRow('sfx', t('settings.sfx'), s.sfx)}
+          ${this._rangeRow('ui', t('settings.uiVolume'), s.ui)}
           <label class="toggle-row">
             <span>${esc(t('settings.mute'))}</span>
             <input type="checkbox" data-toggle="muted" ${s.muted ? 'checked' : ''}>
@@ -1171,8 +1184,29 @@ export class UI {
           <button class="btn btn-ghost sound-test" data-test-sound>${esc(t('settings.test'))}</button>
         </section>
         <section class="settings-section">
-          <h3>${esc(t('settings.sensitivity'))}</h3>
-          ${this._rangeRow('sensitivity', t('settings.sensitivity'), s.sensitivity, 0.2, 2.2, 0.05)}
+          <h3>${esc(t('settings.look'))}</h3>
+          ${this._rangeRow('sensitivityX', t('settings.sensitivityX'), s.sensitivityX, 0.2, 2.2, 0.05)}
+          ${this._rangeRow('sensitivityY', t('settings.sensitivityY'), s.sensitivityY, 0.2, 2.2, 0.05)}
+          ${this._rangeRow('fov', t('settings.fov'), s.fov, 55, 85, 1)}
+          <label class="toggle-row">
+            <span>${esc(t('settings.invertY'))}</span>
+            <input type="checkbox" data-toggle="invertY" ${s.invertY ? 'checked' : ''}>
+            <i></i>
+          </label>
+          <p class="settings-hint">${esc(t('settings.lookModeHint'))}</p>
+          <div class="segment-row" role="group" aria-label="${esc(t('settings.lookMode'))}">
+            <button class="segment ${s.lookMode !== 'drag' ? 'active' : ''}" data-look-mode="lock">${esc(t('settings.lookModeLock'))}</button>
+            <button class="segment ${s.lookMode === 'drag' ? 'active' : ''}" data-look-mode="drag">${esc(t('settings.lookModeDrag'))}</button>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h3>${esc(t('settings.video'))}</h3>
+          <div class="segment-row" role="group" aria-label="${esc(t('settings.quality'))}">
+            <button class="segment ${s.quality === 'low' ? 'active' : ''}" data-quality="low">${esc(t('settings.qualityLow'))}</button>
+            <button class="segment ${s.quality === 'medium' ? 'active' : ''}" data-quality="medium">${esc(t('settings.qualityMedium'))}</button>
+            <button class="segment ${s.quality === 'high' ? 'active' : ''}" data-quality="high">${esc(t('settings.qualityHigh'))}</button>
+          </div>
+          <p class="settings-hint">${esc(t('settings.qualityHint'))}</p>
         </section>
         <section class="settings-section">
           <h3>${esc(t('settings.accessibility'))}</h3>
@@ -1210,7 +1244,7 @@ export class UI {
         const key = input.dataset.range;
         const value = Number(input.value);
         const output = node.querySelector(`[data-output="${key}"]`);
-        if (output) output.textContent = key === 'sensitivity' ? value.toFixed(2) : `${Math.round(value * 100)}%`;
+        if (output) output.textContent = this._formatSetting(key, value);
         this._setSetting({ [key]: value });
       });
     });
@@ -1231,6 +1265,22 @@ export class UI {
         this._setSetting({ lang: button.dataset.lang });
       });
     });
+    node.querySelectorAll('[data-quality]').forEach((button) => {
+      button.addEventListener('click', () => {
+        node.querySelectorAll('[data-quality]').forEach((other) => {
+          other.classList.toggle('active', other === button);
+        });
+        this._setSetting({ quality: button.dataset.quality });
+      });
+    });
+    node.querySelectorAll('[data-look-mode]').forEach((button) => {
+      button.addEventListener('click', () => {
+        node.querySelectorAll('[data-look-mode]').forEach((other) => {
+          other.classList.toggle('active', other === button);
+        });
+        this._setSetting({ lookMode: button.dataset.lookMode });
+      });
+    });
     node.querySelector('[data-test-sound]').addEventListener('click', () => {
       this.audio?.init?.(this.audio.currentScene || 'menu');
       this.audio?.ui?.();
@@ -1243,13 +1293,18 @@ export class UI {
     this._open('settings', node, { closable: true });
   }
 
+  _formatSetting(key, value) {
+    if (key.startsWith('sensitivity')) return Number(value).toFixed(2);
+    if (key === 'fov') return `${Math.round(Number(value))}°`;
+    return `${Math.round(Number(value) * 100)}%`;
+  }
+
   _rangeRow(key, label, value, min = 0, max = 1, step = 0.01) {
-    const display = key === 'sensitivity' ? Number(value).toFixed(2) : `${Math.round(Number(value) * 100)}%`;
     return `
       <label class="range-row">
         <span>${esc(label)}</span>
         <input type="range" min="${min}" max="${max}" step="${step}" value="${value}" data-range="${key}">
-        <b data-output="${key}">${display}</b>
+        <b data-output="${key}">${this._formatSetting(key, value)}</b>
       </label>`;
   }
 
@@ -1321,6 +1376,7 @@ export class UI {
           <h2>${esc(t('credits.title'))}</h2>
         </header>
         <div class="credits-body">
+          <p class="credits-studio">${esc(t('credits.studio'))}</p>
           <p>${esc(t('credits.engine'))}</p>
           <p>${esc(t('credits.model'))}</p>
           <p>${esc(t('credits.fonts'))}</p>

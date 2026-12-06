@@ -86,10 +86,13 @@ export class World {
     this.lightning = 0;
     this.grainEnabled = true;
     this.reducedMotion = false;
+    this.quality = 'medium';
+    this.baseFov = 68;
     this._lastFrame = performance.now();
     this._fpsSamples = [];
     this._qualityReduced = false;
     this._baseVignette = 1.05;
+    this._shadowBudget = 16;
   }
 
   async init() {
@@ -109,7 +112,7 @@ export class World {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x05070a, 1);
 
-    this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.05, 140);
+    this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.05, 160);
     this.camera.rotation.order = 'YXZ';
     this.materials = new MaterialLibrary(renderer);
 
@@ -119,11 +122,12 @@ export class World {
 
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(new THREE.Scene(), this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.55, 0.88);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.18, 0.55, 0.9);
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
+    this.setQuality('medium', { initial: true });
 
     this.player = new PlayerController({
       camera: this.camera,
@@ -149,15 +153,95 @@ export class World {
     this.bloom.setSize(w, h);
   }
 
+  setQuality(quality = 'medium', { initial = false } = {}) {
+    if (!this.renderer) return;
+    const preset = ['low', 'medium', 'high'].includes(quality) ? quality : 'medium';
+    this.quality = preset;
+    const dprCap = preset === 'low' ? 1 : preset === 'high' ? 1.75 : 1.3;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, dprCap));
+    this.renderer.shadowMap.type = preset === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    const shadowSize = preset === 'low' ? 512 : preset === 'high' ? 2048 : 1024;
+    this._shadowBudget = preset === 'low' ? 8 : preset === 'high' ? 26 : 16;
+    if (this.bloom) {
+      this.bloom.enabled = preset !== 'low';
+      this.bloom.strength = preset === 'high' ? 0.22 : 0.16;
+    }
+    this.applyShadowSettings(shadowSize);
+    if (!initial) {
+      this.optimizeShadowCasters(this.active?.threeScene, this._shadowBudget);
+      this.resize();
+    }
+  }
+
+  applyShadowSettings(size) {
+    const scene = this.active?.threeScene;
+    if (!scene) return;
+    scene.traverse((object) => {
+      if (!object.isLight || !object.shadow) return;
+      object.shadow.mapSize.set(size, size);
+      if (object.shadow.map) {
+        object.shadow.map.dispose();
+        object.shadow.map = null;
+      }
+    });
+  }
+
+  /**
+   * Keeps shadows on characters and the largest focal props, and disables them
+   * on the hundreds of decorative meshes that dominate the shadow pass.
+   */
+  optimizeShadowCasters(scene = this.active?.threeScene, budget = this._shadowBudget) {
+    if (!scene) return;
+    const candidates = [];
+    scene.traverse((object) => {
+      if (!object.isMesh || !object.castShadow) return;
+      const geometry = object.geometry;
+      geometry?.computeBoundingSphere?.();
+      const radius = geometry?.boundingSphere?.radius || 0;
+      const score = radius * (object.isSkinnedMesh ? 2.4 : 1);
+      candidates.push({ object, score, skinned: Boolean(object.isSkinnedMesh) });
+    });
+    if (candidates.length <= budget) return;
+    const keep = new Set();
+    for (const item of candidates) {
+      if (item.skinned) keep.add(item.object);
+    }
+    const statics = candidates
+      .filter((item) => !item.skinned)
+      .sort((a, b) => b.score - a.score);
+    for (const item of statics) {
+      if (keep.size >= budget) break;
+      keep.add(item.object);
+    }
+    for (const item of candidates) {
+      item.object.castShadow = keep.has(item.object);
+    }
+  }
+
+  setLookSettings(settings = {}) {
+    this.player?.setLookSettings?.(settings);
+  }
+
+  setFov(value) {
+    const next = Number(value);
+    this.baseFov = Number.isFinite(next) ? Math.min(85, Math.max(55, next)) : 68;
+    if (this.active?.usesPlayer) {
+      this.camera.fov = this.baseFov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
   setScene(scene) {
     this.active = scene;
     if (!scene) return;
     const renderPass = this.composer.passes[0];
     renderPass.scene = scene.threeScene;
     renderPass.camera = this.camera;
-    this.camera.fov = scene.fov ?? 68;
+    this.camera.fov = scene.usesPlayer ? this.baseFov : (scene.fov ?? this.baseFov);
     this.camera.updateProjectionMatrix();
     scene.onActivate?.(this.camera);
+    this.optimizeShadowCasters(scene.threeScene, this._shadowBudget);
+    this.applyShadowSettings(this.quality === 'low' ? 512 : this.quality === 'high' ? 2048 : 1024);
     if (scene.usesPlayer) {
       this.player.setScene(scene.getPlayerSetup());
       this.player.setInteractables(scene.getInteractables());
@@ -228,16 +312,15 @@ export class World {
     }
     if (this.renderer) this.composer.render();
 
-    // Adaptive resolution on very slow machines.
+    // Adaptive fallback on very slow machines. It only steps down, never up,
+    // and it is separate from the preset chosen by the player.
     this._fpsSamples.push(rawDt);
     if (this._fpsSamples.length > 120) this._fpsSamples.shift();
     if (!this._qualityReduced && this._fpsSamples.length === 120) {
       const avg = this._fpsSamples.reduce((a, b) => a + b, 0) / this._fpsSamples.length;
-      if (avg > 0.036) {
+      if (avg > 0.04 && this.quality !== 'low') {
         this._qualityReduced = true;
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.2));
-        this.bloom.enabled = false;
-        this.resize();
+        this.setQuality(this.quality === 'high' ? 'medium' : 'low');
       }
     }
   }

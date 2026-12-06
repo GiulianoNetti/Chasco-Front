@@ -77,6 +77,9 @@ export class Game {
     }
     this.world.setGrain?.(this.ui.settings.grain !== false);
     this.world.setReducedMotion?.(Boolean(this.ui.settings.reducedMotion));
+    this.world.setLookSettings?.(this.ui.settings);
+    this.world.setQuality?.(this.ui.settings.quality);
+    this.world.setFov?.(this.ui.settings.fov);
   }
 
   _bindInput() {
@@ -86,6 +89,10 @@ export class Game {
       if (!this.state) return;
       const key = event.code;
       if (key === 'Escape') {
+        if (performance.now() - (this._pauseOpenedAt || 0) < 260) {
+          event.preventDefault();
+          return;
+        }
         if (this.ui.isOverlayOpen()) {
           this.ui.closeTopOverlay();
           event.preventDefault();
@@ -358,6 +365,7 @@ export class Game {
     this.world.setPaused(false);
     this.ui.setDecisionEnabled(false);
     this.shiftEnded = false;
+    this.refreshPointerHint();
     this.schedule(() => this.presentTraveler(), 700);
   }
 
@@ -415,7 +423,9 @@ export class Game {
     this.ui.closeDocuments();
     if (this.state?.phase === 'work' && !this.paused) {
       this.world.setPaused(false);
+      this.world.requestLock?.();
     }
+    this.refreshPointerHint();
   }
 
   openRules() {
@@ -1273,7 +1283,9 @@ export class Game {
   pause() {
     if (!this.state || this.paused) return;
     this.paused = true;
+    this._pauseOpenedAt = performance.now();
     this.world.setPaused(true);
+    this.ui.setPointerHint?.(false);
     this.ui.showPause();
   }
 
@@ -1281,7 +1293,24 @@ export class Game {
     this.paused = false;
     this.ui.closeAllOverlays();
     this.world.setPaused(false);
+    if (this.state?.phase === 'work' || this.state?.phase === 'home') {
+      this.world.requestLock?.();
+    }
+    this.refreshPointerHint();
     this.refreshHud();
+  }
+
+  refreshPointerHint() {
+    if (!this.ui) return;
+    const active = this.state && (this.state.phase === 'work' || this.state.phase === 'home');
+    const visible = Boolean(
+      active &&
+        !this.paused &&
+        !this.ui.isOverlayOpen() &&
+        !this.world.isLocked &&
+        this.ui.settings?.lookMode !== 'drag'
+    );
+    this.ui.setPointerHint(visible);
   }
 
   applySettings(partial) {
@@ -1289,7 +1318,9 @@ export class Game {
     this.ui.settings = settings;
     this.save.saveSettings(settings);
     this.audio?.applySettings?.(settings);
-    this.world.setSensitivity?.(settings.sensitivity);
+    this.world.setLookSettings?.(settings);
+    this.world.setQuality?.(settings.quality);
+    this.world.setFov?.(settings.fov);
     this.world.setGrain?.(settings.grain !== false);
     this.world.setReducedMotion?.(Boolean(settings.reducedMotion));
     if (partial.lang && partial.lang !== this.locale.lang) {
@@ -1298,6 +1329,7 @@ export class Game {
       this.ui.onLanguageChanged();
     }
     this.refreshHud();
+    this.refreshPointerHint();
   }
 
   deleteSave() {

@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { clamp } from '../core/utils.js';
+import { applyLookDelta, resolveLookSettings } from './lookMath.js';
 
 const EYE_HEIGHT = 1.62;
+const DRAG_GAIN = 1.35;
+/** Ignore the first mouse events after lock acquisition: browsers can emit a
+ * large synthetic delta that would snap the camera. */
+const LOCK_SETTLE_MS = 90;
 
 export class PlayerController {
   constructor({ camera, canvas, audio, locale }) {
@@ -30,17 +35,32 @@ export class PlayerController {
     this.onInteract = null;
     this.onPauseRequest = null;
     this.onLockChange = null;
+    this.onLockError = null;
+    this.lookMode = 'lock';
+    this.look = { sensitivityX: 1, sensitivityY: 1, invertY: false };
     this.dragLook = false;
     this.dragMoved = 0;
     this.lastX = 0;
     this.lastY = 0;
-    this.sensitivity = 1;
-    this.reducedMotion = false;
+    this._suppressUnlockPause = false;
+    this._ignoreLookUntil = 0;
     this._bind();
   }
 
+  setLookSettings(settings = {}) {
+    this.look = resolveLookSettings(settings);
+    this.lookMode = settings.lookMode === 'drag' ? 'drag' : 'lock';
+    if (this.lookMode === 'lock') {
+      this.dragLook = false;
+    } else if (this.locked) {
+      this.releaseLock();
+    }
+  }
+
+  /** Backwards-compatible helper used by older call sites. */
   setSensitivity(value) {
-    this.sensitivity = clamp(value, 0.2, 2.2);
+    const sensitivity = clamp(Number(value) || 1, 0.2, 2.2);
+    this.setLookSettings({ ...this.look, sensitivityX: sensitivity, sensitivityY: sensitivity });
   }
 
   setReducedMotion(enabled) {
@@ -70,32 +90,41 @@ export class PlayerController {
     this.canvas.addEventListener('click', () => {
       if (!this.enabled) return;
       this.audio?.init?.();
-      if (!this.locked) this.requestLock();
+      if (this.lookMode === 'lock' && !this.locked) this.requestLock();
     });
 
     document.addEventListener('pointerlockchange', () => {
       const wasLocked = this.locked;
       this.locked = document.pointerLockElement === this.canvas;
-      this.onLockChange?.(this.locked);
-      if (wasLocked && !this.locked && this.enabled) {
-        this.onPauseRequest?.();
+      if (this.locked) {
+        this._ignoreLookUntil = performance.now() + LOCK_SETTLE_MS;
       }
+      this.onLockChange?.(this.locked);
+      if (wasLocked && !this.locked) {
+        const suppressed = this._suppressUnlockPause;
+        this._suppressUnlockPause = false;
+        if (!suppressed && this.enabled) this.onPauseRequest?.();
+      }
+    });
+
+    document.addEventListener('pointerlockerror', () => {
+      this._suppressUnlockPause = false;
+      this.onLockError?.();
     });
 
     document.addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
       if (this.locked) {
-        this.yaw -= e.movementX * 0.0021 * this.sensitivity;
-        this.pitch = clamp(this.pitch - e.movementY * 0.0021 * this.sensitivity, -1.35, 1.35);
-      } else if (this.dragLook) {
+        if (performance.now() < this._ignoreLookUntil) return;
+        this._applyLook(e.movementX, e.movementY, 1);
+      } else if (this.lookMode === 'drag' && this.dragLook) {
         this.dragMoved += Math.abs(e.movementX) + Math.abs(e.movementY);
-        this.yaw -= e.movementX * 0.003 * this.sensitivity;
-        this.pitch = clamp(this.pitch - e.movementY * 0.003 * this.sensitivity, -1.35, 1.35);
+        this._applyLook(e.movementX, e.movementY, DRAG_GAIN);
       }
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (!this.enabled || this.locked || e.button !== 0) return;
+      if (!this.enabled || this.locked || this.lookMode !== 'drag' || e.button !== 0) return;
       this.dragLook = true;
       this.dragMoved = 0;
       this.lastX = e.clientX;
@@ -106,23 +135,31 @@ export class PlayerController {
     });
   }
 
+  _applyLook(deltaX, deltaY, gain) {
+    const next = applyLookDelta(this.yaw, this.pitch, deltaX, deltaY, this.look, gain);
+    this.yaw = next.yaw;
+    this.pitch = next.pitch;
+  }
+
   requestLock() {
+    if (!this.enabled || this.lookMode !== 'lock') return;
+    if (document.pointerLockElement === this.canvas) return;
     if (!this.canvas.requestPointerLock) return;
     try {
-      const p = this.canvas.requestPointerLock();
-      if (p?.catch) p.catch(() => {});
+      const promise = this.canvas.requestPointerLock();
+      if (promise?.catch) promise.catch(() => {});
     } catch {
-      /* pointer lock can be unavailable in iframes; drag look still works */
+      /* Pointer lock can be unavailable in iframes; the hint keeps the player informed. */
     }
   }
 
   releaseLock() {
-    if (document.pointerLockElement) {
-      try {
-        document.exitPointerLock();
-      } catch {
-        /* ignore */
-      }
+    if (document.pointerLockElement !== this.canvas) return;
+    this._suppressUnlockPause = true;
+    try {
+      document.exitPointerLock();
+    } catch {
+      /* ignore */
     }
   }
 
@@ -189,8 +226,8 @@ export class PlayerController {
       (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
     const speed = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 3.1 : 2.15;
 
-    if (this.keys.has('ArrowLeft')) this.yaw += 1.7 * dt * this.sensitivity;
-    if (this.keys.has('ArrowRight')) this.yaw -= 1.7 * dt * this.sensitivity;
+    if (this.keys.has('ArrowLeft')) this.yaw += 1.7 * dt * this.look.sensitivityX;
+    if (this.keys.has('ArrowRight')) this.yaw -= 1.7 * dt * this.look.sensitivityX;
 
     const length = Math.hypot(forward, strafe);
     if (length > 0) {
@@ -220,7 +257,8 @@ export class PlayerController {
       this.bob += dt * 1.2;
     }
 
-    if (this.locked || this.dragLook) {
+    const lookActive = this.locked || (this.lookMode === 'drag' && this.dragLook);
+    if (lookActive) {
       this._updateTarget();
     } else if (this.currentTarget) {
       this.currentTarget = null;
@@ -280,5 +318,9 @@ export class PlayerController {
       this.position.z
     );
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+  }
+
+  get isLooking() {
+    return this.locked || (this.lookMode === 'drag' && this.dragLook);
   }
 }

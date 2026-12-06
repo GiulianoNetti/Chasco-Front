@@ -93,8 +93,13 @@ async function boot() {
   // Modal state drives pointer capture and world simulation.
   ui.onOverlayState = (open) => {
     if (!game.state) return;
-    if (open) world.setPaused(true);
-    else if (!game.paused) world.setPaused(false);
+    if (open) {
+      world.releaseLock();
+      world.setPaused(true);
+    } else if (!game.paused) {
+      world.setPaused(false);
+    }
+    game.refreshPointerHint?.();
   };
 
   // 3D interaction routing.
@@ -103,6 +108,7 @@ async function boot() {
     game.interact(target.id);
   };
   world.player.onTargetChange = (target) => ui.setTarget(target);
+  world.player.onLockChange = () => game.refreshPointerHint?.();
   world.player.onPauseRequest = () => {
     if (game.state && !ui.isOverlayOpen()) game.pause();
   };
