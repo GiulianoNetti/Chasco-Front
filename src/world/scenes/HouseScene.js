@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RainField } from '../Rain.js';
 import { SELLABLE_ITEMS } from '../../data/items.js';
+import { mergeStaticMeshes } from '../mergeStatic.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -645,6 +646,8 @@ export class HouseScene {
     }
     dustGeo.setAttribute('position', new THREE.BufferAttribute(dust, 3));
     scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xd8c9a8, size: 0.012, transparent: true, opacity: 0.35, depthWrite: false })));
+
+    this.mergeReport = mergeStaticMeshes(scene, this);
 
     return this;
   }

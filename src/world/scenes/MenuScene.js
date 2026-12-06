@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RainField } from '../Rain.js';
 import { FACE_TONES, HAIR_COLORS, CLOTH_COLORS } from '../../data/worldData.js';
+import { mergeStaticMeshes } from '../mergeStatic.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -250,6 +251,8 @@ export class MenuScene {
     this.flash = new THREE.DirectionalLight(0xcfe0ff, 0);
     this.flash.position.set(-10, 20, 10);
     scene.add(this.flash);
+
+    this.mergeReport = mergeStaticMeshes(scene, this);
 
     return this;
   }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RainField } from '../Rain.js';
 import { makeDocumentTexture } from '../../game/Documents.js';
 import { formatDate } from '../../core/utils.js';
+import { mergeStaticMeshes } from '../mergeStatic.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -174,9 +175,10 @@ export class BoothScene {
     tube.castShadow = false;
     const ceilingLight = new THREE.PointLight(0xffc684, 9, 7.5, 1.7);
     ceilingLight.position.set(0, 2.42, -0.1);
-    ceilingLight.castShadow = true;
-    ceilingLight.shadow.mapSize.set(512, 512);
-    ceilingLight.shadow.bias = -0.002;
+    // A cube shadow map costs six render passes. The floodlight keeps the
+    // single shadow map for the exterior; the interior relies on contrast,
+    // ambient and the lamp fixtures instead of a second omnidirectional pass.
+    ceilingLight.castShadow = false;
     scene.add(ceilingLight);
     this.ceilingLight = ceilingLight;
 
@@ -303,14 +305,16 @@ export class BoothScene {
     scene.add(deskLight);
 
     // chair silhouette behind the player
-    this.box(0.5, 0.06, 0.48, 0.1, 0.46, 0.72, new THREE.MeshStandardMaterial({ color: 0x2a2c27, roughness: 0.9 }));
+    const chairMat = new THREE.MeshStandardMaterial({ color: 0x2a2c27, roughness: 0.9 });
+    this.box(0.5, 0.06, 0.48, 0.1, 0.46, 0.72, chairMat);
     this.cylinder(0.03, 0.03, 0.4, 0.1, 0.24, 0.72, darkMetal, 8);
-    this.box(0.44, 0.5, 0.05, 0.1, 0.74, 0.95, new THREE.MeshStandardMaterial({ color: 0x2a2c27, roughness: 0.9 }));
+    this.box(0.44, 0.5, 0.05, 0.1, 0.74, 0.95, chairMat);
 
     // heater
     this.box(0.5, 0.35, 0.12, 1.55, 0.27, -0.2, new THREE.MeshStandardMaterial({ color: 0x767d70, roughness: 0.5, metalness: 0.4 }));
+    const heaterFinMat = new THREE.MeshStandardMaterial({ color: 0x2e332c, roughness: 0.6 });
     for (let i = 0; i < 6; i++) {
-      this.box(0.42, 0.012, 0.02, 1.55, 0.14 + i * 0.035, -0.135, new THREE.MeshStandardMaterial({ color: 0x2e332c, roughness: 0.6 }));
+      this.box(0.42, 0.012, 0.02, 1.55, 0.14 + i * 0.035, -0.135, heaterFinMat);
     }
 
     // wall details: clock, calendar, posters, map, cables
@@ -365,10 +369,11 @@ export class BoothScene {
     }
 
     // floor scuffs
+    const scuffMat = new THREE.MeshBasicMaterial({ color: 0x1b1d18, transparent: true, opacity: 0.35 });
     for (let i = 0; i < 6; i++) {
       const mark = new THREE.Mesh(
         new THREE.CircleGeometry(rand(0.05, 0.16), 10),
-        new THREE.MeshBasicMaterial({ color: 0x1b1d18, transparent: true, opacity: 0.35 })
+        scuffMat
       );
       mark.rotation.x = -Math.PI / 2;
       mark.scale.y = 0.4;
@@ -407,6 +412,8 @@ export class BoothScene {
     this.flash = new THREE.DirectionalLight(0xcfe0ff, 0);
     this.flash.position.set(-8, 18, 6);
     scene.add(this.flash);
+
+    this.mergeReport = mergeStaticMeshes(scene, this);
 
     return this;
   }
@@ -464,8 +471,9 @@ export class BoothScene {
     this.box(0.2, 1.5, 0.2, 4.2, 0.75, -3.5, metal);
     const arm = this.box(4.4, 0.12, 0.12, 2.1, 1.44, -3.5, new THREE.MeshStandardMaterial({ color: 0xd2ccb6, roughness: 0.5 }));
     arm.rotation.z = -0.04;
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0x9a2020, roughness: 0.5 });
     for (let i = 0; i < 6; i++) {
-      this.box(0.36, 0.13, 0.13, 0.3 + i * 0.7, 1.42 - i * 0.03, -3.5, new THREE.MeshStandardMaterial({ color: 0x9a2020, roughness: 0.5 }));
+      this.box(0.36, 0.13, 0.13, 0.3 + i * 0.7, 1.42 - i * 0.03, -3.5, stripeMat);
     }
 
     // fence

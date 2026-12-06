@@ -59,3 +59,32 @@ test('unreadable payloads fall back to defaults', () => {
     assert.equal(result.master, DEFAULT_SETTINGS.master);
   }
 });
+
+test('a real pre-camera settings payload upgrades without losing audio', () => {
+  // Shape exported from the browser before the camera/settings phase.
+  const legacy = {
+    lang: 'es',
+    master: 0.7,
+    music: 0.45,
+    sfx: 0.8,
+    muted: false,
+    sensitivity: 1,
+    subtitles: true,
+    grain: true,
+    reducedMotion: false
+  };
+  const migrated = normalizeSettings(legacy);
+  assert.equal(migrated.version, SETTINGS_VERSION);
+  assert.equal(migrated.lang, 'es');
+  assert.equal(migrated.master, 0.7);
+  assert.equal(migrated.music, 0.45);
+  assert.equal(migrated.sfx, 0.8);
+  assert.equal(migrated.grain, true);
+  assert.equal(migrated.reducedMotion, false);
+  assert.equal(migrated.sensitivityX, 1);
+  assert.equal(migrated.sensitivityY, 1);
+  assert.equal(migrated.ambience, DEFAULT_SETTINGS.ambience);
+  assert.equal(migrated.ui, DEFAULT_SETTINGS.ui);
+  assert.equal(migrated.quality, 'medium');
+  assert.equal(migrated.lookMode, 'lock');
+});

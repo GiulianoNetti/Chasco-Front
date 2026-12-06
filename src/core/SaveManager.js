@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, normalizeSettings } from './settings.js';
+import { migrateState } from './saveMigration.js';
 
 const SAVE_KEY = 'chascomusFrontera_v3';
 const SETTINGS_KEY = 'chascomusFrontera_v3_settings';
@@ -57,7 +58,7 @@ export class SaveManager {
       if (!raw) return null;
       const data = JSON.parse(raw);
       if (!data || data.version !== 3 || !data.state) return null;
-      return data.state;
+      return migrateState(data.state);
     } catch {
       return null;
     }
@@ -67,7 +68,8 @@ export class SaveManager {
     if (!this.available || !state) return false;
     try {
       state.updatedAt = Date.now();
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, state }));
+      const migrated = migrateState(state);
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, state: migrated }));
       return true;
     } catch (err) {
       console.warn('Could not save game', err);
