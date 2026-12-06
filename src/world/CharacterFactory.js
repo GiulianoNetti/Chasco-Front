@@ -149,17 +149,32 @@ export class CharacterFactory {
 
   createTraveler(traveler, options = {}) {
     if (!this.gltf) throw new Error('CharacterFactory not loaded');
+    const ownedGeometries = new Set();
+    const ownedMaterials = new Set();
+    const collect = (group) => {
+      group?.traverse?.((object) => {
+        if (!object.isMesh && !object.isSkinnedMesh) return;
+        if (object.geometry) ownedGeometries.add(object.geometry);
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) if (material) ownedMaterials.add(material);
+      });
+    };
     const root = cloneSkeleton(this.gltf.scene);
     root.traverse((m) => {
       if (m.isMesh) {
         m.castShadow = true;
         m.receiveShadow = true;
+        // Skeleton bounds are not refreshed automatically; disabling culling
+        // avoids the character vanishing when a clip moves it past its bind
+        // pose bounds. The scene's shadow budget keeps the cost bounded.
         m.frustumCulled = false;
         m.material = m.material.clone();
+        ownedMaterials.add(m.material);
         const isSkin = /joint/i.test(m.material.name);
         m.material.color.set(isSkin ? traveler.appearance.face : traveler.appearance.cloth);
         m.material.roughness = isSkin ? 0.68 : 0.86;
         m.material.metalness = 0;
+        m.material.envMapIntensity = 0.65;
       }
     });
 
@@ -180,6 +195,7 @@ export class CharacterFactory {
         child: Boolean(options.child),
         stubble: !options.child && traveler.age > 25 && Math.random() < 0.25
       });
+      collect(headGroup);
     }
 
     // Lanyard / badge, attached to the chest bone so it moves with the rig.
@@ -194,6 +210,7 @@ export class CharacterFactory {
       lanyard.rotation.z = 0.08;
       addMesh(badgeGroup, new THREE.BoxGeometry(0.09, 0.13, 0.008), mat('#d9d5c2', 0.78), [0, -0.22, 0.125]);
       addMesh(badgeGroup, new THREE.BoxGeometry(0.06, 0.045, 0.004), mat('#3a5f7a', 0.8), [0, -0.21, 0.131]);
+      collect(badgeGroup);
     }
 
     // A small bag for some travellers.
@@ -207,6 +224,7 @@ export class CharacterFactory {
         bag.scale.setScalar(1 / Math.max(0.0001, ws.x));
         addMesh(bag, new THREE.BoxGeometry(0.27, 0.32, 0.11), mat('#2b2824', 0.9), [0.03, -0.2, 0.03]);
         addMesh(bag, new THREE.TorusGeometry(0.07, 0.008, 6, 20, Math.PI), mat('#1a1815', 0.8), [0.03, -0.02, 0.03]);
+        collect(bag);
       }
     }
 
@@ -229,6 +247,16 @@ export class CharacterFactory {
       action.reset().fadeIn(fade).play();
       current = action;
     };
+    // Short reactions should settle back into the idle loop instead of
+    // freezing on their final frame. `sad_pose` is intentionally held: it is
+    // Timmy's persistent mood.
+    mixer.addEventListener('finished', (event) => {
+      if (event.action !== current) return;
+      const clip = event.action.getClip?.();
+      if (clip && (clip.name === 'agree' || clip.name === 'headShake')) {
+        play('idle', 0.45);
+      }
+    });
 
     const eyes = headData?.eyes || [];
     const blink = {
@@ -237,8 +265,11 @@ export class CharacterFactory {
       duration: 0.16
     };
     let eyeClock = Math.random() * 20;
+    const headTarget = new THREE.Vector3();
+    const headWorldPos = new THREE.Vector3();
+    const headWorldQuat = new THREE.Quaternion();
 
-    const animateFace = (dt) => {
+    const animateFace = (dt, camera) => {
       eyeClock += dt;
       blink.timer -= dt;
       if (blink.timer <= 0) {
@@ -264,6 +295,33 @@ export class CharacterFactory {
           eye.lid.position.y = 0.03 - 0.016 * s;
         }
       }
+
+      // Head life: a slow idle glance, blended toward the player when the
+      // scene supplies a camera and the character is close enough to notice.
+      if (headGroup) {
+        let yaw = Math.sin(eyeClock * 0.37) * 0.07 + Math.sin(eyeClock * 0.13) * 0.045;
+        let pitch = Math.sin(eyeClock * 0.29) * 0.035;
+        if (camera && headBone) {
+          headBone.updateWorldMatrix(true, false);
+          headWorldPos.setFromMatrixPosition(headBone.matrixWorld);
+          const distance = headWorldPos.distanceTo(camera.position);
+          const attention = Math.min(1, Math.max(0, (7 - distance) / 3));
+          if (attention > 0) {
+            headBone.getWorldQuaternion(headWorldQuat).invert();
+            headTarget.copy(camera.position).sub(headWorldPos).normalize().applyQuaternion(headWorldQuat);
+            const planar = Math.hypot(headTarget.x, headTarget.z);
+            if (planar > 0.001) {
+              const targetYaw = Math.min(0.6, Math.max(-0.6, Math.atan2(headTarget.x, headTarget.z)));
+              const targetPitch = Math.min(0.3, Math.max(-0.3, -Math.atan2(headTarget.y, planar)));
+              yaw = yaw * (1 - attention) + targetYaw * attention;
+              pitch = pitch * (1 - attention) + targetPitch * attention;
+            }
+          }
+        }
+        const ease = Math.min(1, dt * 3.5);
+        headGroup.rotation.y += (yaw - headGroup.rotation.y) * ease;
+        headGroup.rotation.x += (pitch - headGroup.rotation.x) * ease;
+      }
     };
 
     const obj = {
@@ -276,15 +334,18 @@ export class CharacterFactory {
         return current;
       },
       play,
-      update(dt) {
-        animateFace(dt);
+      update(dt, camera) {
+        animateFace(dt, camera);
         mixer.update(dt);
       },
       dispose() {
         mixer.stopAllAction();
-        root.traverse((m) => {
-          if (m.isMesh) m.geometry = null;
-        });
+        mixer.uncacheRoot?.(root);
+        for (const material of ownedMaterials) material.dispose?.();
+        for (const geometry of ownedGeometries) geometry.dispose?.();
+        ownedMaterials.clear();
+        ownedGeometries.clear();
+        root.removeFromParent();
       }
     };
     play('idle', 0);

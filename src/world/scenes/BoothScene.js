@@ -760,7 +760,7 @@ export class BoothScene {
     this.rain?.update(dt);
     if (this.traveler) {
       const person = this.traveler;
-      person.update(dt);
+      person.update(dt, this.world.camera);
       if (this.travelerState === 'walking') {
         person.root.position.z += 1.35 * dt;
         if (person.root.position.z >= this.travelerZ) {

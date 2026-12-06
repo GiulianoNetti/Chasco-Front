@@ -732,7 +732,7 @@ export class HouseScene {
   update(dt, t) {
     this.rain?.update(dt);
     if (this.timmy) {
-      this.timmy.update(dt);
+      this.timmy.update(dt, this.world.camera);
       const base = this.timmy.root.position;
       if (this.timmy.current === this.timmy.actions.idle) {
         this.timmy.root.position.y = Math.sin(t * 1.1) * 0.004;
