@@ -253,6 +253,73 @@ export class MaterialLibrary {
     return this.material('wallpaper', { map, roughness: 0.94, metalness: 0 });
   }
 
+  /**
+   * Rain running down a window: sparse beads, vertical trails and a faint
+   * condensation veil. Returned as { map, material } so a scene can scroll
+   * map.offset.y each frame and keep the glass alive.
+   */
+  rainGlass(opacity = 0.5) {
+    const map = this.canvas('rainGlass', 512, 512, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      for (let i = 0; i < 42; i++) {
+        const x = rnd(w);
+        const y = rnd(h);
+        const r = 8 + rnd(30);
+        const grad = g.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, 'rgba(198,216,230,0.055)');
+        grad.addColorStop(1, 'rgba(198,216,230,0)');
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(x, y, r, 0, 7);
+        g.fill();
+      }
+      for (let i = 0; i < 220; i++) {
+        const x = rnd(w);
+        const y = rnd(h);
+        const r = 0.8 + Math.random() * 2.6;
+        g.fillStyle = `rgba(214,230,242,${0.1 + Math.random() * 0.32})`;
+        g.beginPath();
+        g.arc(x, y, r, 0, 7);
+        g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.18)';
+        g.beginPath();
+        g.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, 7);
+        g.fill();
+      }
+      for (let i = 0; i < 90; i++) {
+        const x = rnd(w);
+        const y0 = rnd(h);
+        const len = 18 + rnd(120);
+        const grad = g.createLinearGradient(0, y0, 0, y0 + len);
+        grad.addColorStop(0, 'rgba(210,228,240,0)');
+        grad.addColorStop(0.25, `rgba(210,228,240,${0.07 + Math.random() * 0.16})`);
+        grad.addColorStop(1, 'rgba(210,228,240,0)');
+        g.strokeStyle = grad;
+        g.lineWidth = 0.8 + Math.random() * 1.8;
+        g.beginPath();
+        g.moveTo(x, y0);
+        g.lineTo(x + (Math.random() - 0.5) * 5, y0 + len);
+        g.stroke();
+      }
+      const bottom = g.createLinearGradient(0, h * 0.62, 0, h);
+      bottom.addColorStop(0, 'rgba(190,210,225,0)');
+      bottom.addColorStop(1, 'rgba(190,210,225,0.16)');
+      g.fillStyle = bottom;
+      g.fillRect(0, h * 0.62, w, h * 0.38);
+    });
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const material = this.material('rainGlass:' + opacity, {
+      map,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      roughness: 0.24,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+    return { map, material };
+  }
+
   paper(base = '#ded7b8') {
     const key = 'paper' + base;
     const map = this.canvas(key, 512, 512, (g, w, h) => {

@@ -275,6 +275,12 @@ export class HouseScene {
     windowPlane.rotation.y = Math.PI;
     scene.add(windowPlane);
 
+    // Rain running down the inside of the window, matching the booth glass.
+    const rainGlass = this.world.materials.rainGlass(0.4);
+    const windowRain = this.plane(1.46, 1.2, -2.65, 1.7, 3.965, rainGlass.material, 0, Math.PI);
+    windowRain.renderOrder = 2;
+    this.windowRain = rainGlass;
+
     // baseboards
     for (const [x, z, w, ry] of [
       [0, -3.87, 11, 0],
@@ -563,6 +569,21 @@ export class HouseScene {
     }
     this.plane(0.6, 0.8, 5.44, 1.7, -1.5, new THREE.MeshStandardMaterial({ map: this.posterTexture('lagoon'), roughness: 0.9 }), 0, -Math.PI / 2);
 
+    // Drawings taped to the wall and the fridge: the small evidence that a
+    // child lives here, not just a prop set.
+    const drawing = this.world.materials.childDrawing();
+    const drawingMat = new THREE.MeshStandardMaterial({ map: drawing, roughness: 0.95 });
+    for (const [x, y, z, ry, w, h, rz] of [
+      [4.55, 1.32, -3.93, 0, 0.4, 0.31, -0.04],
+      [4.15, 1.1, -3.93, 0, 0.32, 0.25, 0.05],
+      [-4.52, 1.32, 3.45, Math.PI / 2, 0.3, 0.24, 0.03]
+    ]) {
+      const sheet = this.plane(w, h, x, y, z, drawingMat, 0, ry);
+      sheet.rotation.z = rz;
+      sheet.castShadow = false;
+      sheet.receiveShadow = false;
+    }
+
     // Timmy's ceiling lamp
     this.cylinder(0.16, 0.2, 0.06, 2.9, 2.48, -2.2, new THREE.MeshStandardMaterial({ color: 0x8fa4c4, emissive: 0xb8cdf0, emissiveIntensity: 1.2 }), 16);
     const timmyLight = new THREE.PointLight(0xa8c0e0, 2.6, 5, 2);
@@ -731,6 +752,9 @@ export class HouseScene {
 
   update(dt, t) {
     this.rain?.update(dt);
+    if (this.windowRain) {
+      this.windowRain.map.offset.y = (this.windowRain.map.offset.y + dt * 0.04) % 1;
+    }
     if (this.timmy) {
       this.timmy.update(dt, this.world.camera);
       const base = this.timmy.root.position;

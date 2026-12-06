@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RainField } from '../Rain.js';
+import { PuddleRipples } from '../PuddleRipples.js';
 import { FACE_TONES, HAIR_COLORS, CLOTH_COLORS } from '../../data/worldData.js';
 import { mergeStaticMeshes } from '../mergeStatic.js';
 
@@ -65,6 +66,8 @@ export class MenuScene {
       p.scale.y = rand(0.3, 0.8);
       scene.add(p);
     }
+    this.ripples = new PuddleRipples({ count: 8, x: 5, zMin: -3, zMax: 11 });
+    scene.add(this.ripples.group);
 
     // Booth silhouette
     const booth = new THREE.Group();
@@ -265,6 +268,7 @@ export class MenuScene {
 
   update(dt, t) {
     this.rain?.update(dt);
+    this.ripples?.update(dt);
     for (const p of this.people) {
       p.update(dt, this.world.camera);
       if (p.home) {

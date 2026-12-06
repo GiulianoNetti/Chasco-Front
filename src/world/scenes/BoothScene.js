@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RainField } from '../Rain.js';
+import { PuddleRipples } from '../PuddleRipples.js';
 import { makeDocumentTexture } from '../../game/Documents.js';
 import { formatDate } from '../../core/utils.js';
 import { mergeStaticMeshes } from '../mergeStatic.js';
@@ -145,6 +146,13 @@ export class BoothScene {
     );
     glass.position.set(0, 1.63, -1.59);
     scene.add(glass);
+
+    // Rain and condensation on the inside of the glass. The texture scrolls
+    // in update() so the window never looks like a photograph.
+    const rainGlass = mats.rainGlass(0.5);
+    const glassRain = this.plane(2.9, 1.14, 0, 1.63, -1.575, rainGlass.material, 0, 0);
+    glassRain.renderOrder = 2;
+    this.glassRain = rainGlass;
 
     // side walls and back wall with door opening
     this.box(0.18, 2.7, 3.75, -2.0, 1.35, 0.25, panel, scene, true);
@@ -437,6 +445,8 @@ export class BoothScene {
       p.scale.y = rand(0.3, 0.9);
       scene.add(p);
     }
+    this.ripples = new PuddleRipples({ count: 9, x: 4.6, zMin: -12, zMax: -2.8 });
+    scene.add(this.ripples.group);
 
     // canopy above the window outside
     const canopyMat = new THREE.MeshStandardMaterial({ color: 0x343a34, roughness: 0.7, metalness: 0.3 });
@@ -764,6 +774,10 @@ export class BoothScene {
 
   update(dt, t) {
     this.rain?.update(dt);
+    this.ripples?.update(dt);
+    if (this.glassRain) {
+      this.glassRain.map.offset.y = (this.glassRain.map.offset.y + dt * 0.045) % 1;
+    }
     if (this.traveler) {
       const person = this.traveler;
       person.update(dt, this.world.camera);
