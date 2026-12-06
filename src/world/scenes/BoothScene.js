@@ -580,9 +580,15 @@ export class BoothScene {
         appearance: { ...baseAppearance, cloth, face: ['#a86d49', '#c98d63', '#7c4c32'][i] },
         age: 30 + i * 7
       };
-      const person = factory.createTraveler(traveler, { bag: i === 1 });
+      const person = factory.createTraveler(traveler, {
+        bag: i === 1,
+        umbrella: i !== 1,
+        umbrellaColor: ['#232a30', '#2d2a2a', '#1f2a26'][i]
+      });
+      const rotY = (Math.random() - 0.5) * 0.4;
       person.root.position.set(x, 0, z);
-      person.root.rotation.y = (Math.random() - 0.5) * 0.4;
+      person.root.rotation.y = rotY;
+      person.home = { x, z, rotY };
       person.play('idle', 0);
       scene.add(person.root);
       this.queuePeople.push(person);
@@ -785,7 +791,16 @@ export class BoothScene {
         if (this.leavingTimer > 3.2) this.removeTraveler();
       }
     }
-    for (const p of this.queuePeople) p.update(dt);
+    for (const p of this.queuePeople) {
+      p.update(dt, this.world.camera);
+      if (p.home) {
+        // Weight shifts and a slow glance keep the line from looking frozen.
+        const phase = p.phase ?? 0;
+        p.root.position.y = Math.sin(t * 1.05 + phase) * 0.004;
+        p.root.rotation.y = p.home.rotY + Math.sin(t * 0.3 + phase) * 0.045;
+        p.root.rotation.z = Math.sin(t * 0.62 + phase) * 0.007;
+      }
+    }
 
     if (this.beaconLight) {
       const speed = 2.4 + this.alertLevel * 0.9;

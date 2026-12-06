@@ -237,9 +237,15 @@ export class MenuScene {
           },
           age: 30
         };
-        const person = factory.createTraveler(traveler, { bag: i % 2 === 0 });
+        const person = factory.createTraveler(traveler, {
+          bag: i % 2 === 0,
+          umbrella: i === 0 || i === 3,
+          umbrellaColor: i === 0 ? '#232a30' : '#2b2523'
+        });
+        const rotY = Math.PI + rand(-0.2, 0.2);
         person.root.position.set(-2.5 + i * 0.75, 0, -4.1 + i * 1.15);
-        person.root.rotation.y = Math.PI + rand(-0.2, 0.2);
+        person.root.rotation.y = rotY;
+        person.home = { rotY };
         person.play('idle', 0);
         person.mixer.update(Math.random() * 2);
         this.people.push(person);
@@ -259,7 +265,14 @@ export class MenuScene {
 
   update(dt, t) {
     this.rain?.update(dt);
-    for (const p of this.people) p.update(dt);
+    for (const p of this.people) {
+      p.update(dt, this.world.camera);
+      if (p.home) {
+        const phase = p.phase ?? 0;
+        p.root.rotation.y = p.home.rotY + Math.sin(t * 0.26 + phase) * 0.04;
+        p.root.position.y = Math.sin(t * 0.95 + phase) * 0.004;
+      }
+    }
     const flicker = 0.86 + Math.sin(t * 17) * 0.02 + (Math.random() < 0.015 ? -0.2 : 0);
     if (this.flood) this.flood.intensity = 85 * flicker;
     if (this.warning) this.warning.intensity = 2.5 + Math.sin(t * 3.1) * 2.2;

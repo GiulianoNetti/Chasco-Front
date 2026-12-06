@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const JOINTS = new Set(['mixamorigHips', 'mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2']);
@@ -8,10 +9,57 @@ function addMesh(parent, geometry, material, position = [0, 0, 0], scale = [1, 1
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(...position);
   mesh.scale.set(...scale);
-  mesh.castShadow = true;
+  // Tiny procedural details (facial features, badges, umbrellas) do not need
+  // to enter the shadow pass. Only the skinned body meshes cast shadows,
+  // which keeps runtime-added travellers inside the shadow budget.
+  mesh.castShadow = false;
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+/**
+ * Bakes direct child meshes that share a material into one draw call. Used for
+ * the static parts of a face and for umbrella ribs. Animated nodes (eyes,
+ * eyelids, irises) are nested groups and are never touched.
+ */
+function mergeChildMeshesByMaterial(group) {
+  const byMaterial = new Map();
+  for (const child of [...group.children]) {
+    if (!child.isMesh || child.isSkinnedMesh) continue;
+    if (child.userData?.keepDetail) continue;
+    if (!child.geometry?.attributes?.position || !child.material) continue;
+    const key = child.material.uuid;
+    if (!byMaterial.has(key)) byMaterial.set(key, []);
+    byMaterial.get(key).push(child);
+  }
+  for (const meshes of byMaterial.values()) {
+    if (meshes.length < 2) continue;
+    const material = meshes[0].material;
+    let combined = null;
+    const baked = [];
+    try {
+      for (const mesh of meshes) {
+        mesh.updateMatrix();
+        const geometry = mesh.geometry.clone();
+        geometry.applyMatrix4(mesh.matrix);
+        baked.push(geometry);
+      }
+      combined = mergeGeometries(baked, false);
+    } catch {
+      combined = null;
+    }
+    for (const geometry of baked) geometry.dispose();
+    if (!combined) continue;
+    for (const mesh of meshes) {
+      mesh.parent?.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    const merged = new THREE.Mesh(combined, material);
+    merged.castShadow = false;
+    merged.receiveShadow = true;
+    group.add(merged);
+  }
 }
 
 function mat(color, roughness = 0.72, metalness = 0, extra = {}) {
@@ -144,6 +192,9 @@ export class CharacterFactory {
       stubble.material.transparent = true;
       stubble.material.opacity = 0.32;
     }
+    // Collapse the static face/hair/clothing details into one mesh per
+    // material. Eye groups stay nested because irises move and lids blink.
+    mergeChildMeshesByMaterial(group);
     return { face, hair: cap, mouth, eyes };
   }
 
@@ -164,10 +215,22 @@ export class CharacterFactory {
       if (m.isMesh) {
         m.castShadow = true;
         m.receiveShadow = true;
-        // Skeleton bounds are not refreshed automatically; disabling culling
-        // avoids the character vanishing when a clip moves it past its bind
-        // pose bounds. The scene's shadow budget keeps the cost bounded.
-        m.frustumCulled = false;
+        // Skinned bounds are computed from the bind pose and can be slightly
+        // too tight once a clip swings the limbs. Pad the shared geometry
+        // bounds once instead of disabling culling forever, which would keep
+        // every traveller drawing even when behind the camera.
+        const geometry = m.geometry;
+        if (geometry && !geometry.userData.cfPadded) {
+          if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+          if (geometry.boundingSphere) {
+            geometry.boundingSphere.radius = Math.max(
+              geometry.boundingSphere.radius * 1.5,
+              geometry.boundingSphere.radius + 1.1
+            );
+          }
+          geometry.userData.cfPadded = true;
+        }
+        m.frustumCulled = true;
         m.material = m.material.clone();
         ownedMaterials.add(m.material);
         const isSkin = /joint/i.test(m.material.name);
@@ -226,6 +289,41 @@ export class CharacterFactory {
         addMesh(bag, new THREE.TorusGeometry(0.07, 0.008, 6, 20, Math.PI), mat('#1a1815', 0.8), [0.03, -0.02, 0.03]);
         collect(bag);
       }
+    }
+
+    // Rain umbrella. It lives under the character root (not the hand bone) so
+    // it stays upright while the idle clip breathes, and so the merged static
+    // geometry pass cannot detach it from the animated character.
+    let umbrella = null;
+    if (!options.child && options.umbrella) {
+      umbrella = new THREE.Group();
+      umbrella.position.set(0.27, 1.92, 0.04);
+      umbrella.rotation.z = -0.14;
+      umbrella.rotation.x = 0.06;
+      root.add(umbrella);
+      const shaftMat = mat('#211f1b', 0.55, 0.3);
+      const canopyMat = mat(options.umbrellaColor || '#232a30', 0.68, 0.06, { side: THREE.DoubleSide });
+      addMesh(umbrella, new THREE.CylinderGeometry(0.006, 0.008, 1.04, 6), shaftMat, [0, -0.3, 0]);
+      const canopy = addMesh(
+        umbrella,
+        new THREE.SphereGeometry(0.46, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.42),
+        canopyMat,
+        [0, 0.16, 0]
+      );
+      canopy.scale.y = 0.54;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const rib = addMesh(umbrella, new THREE.BoxGeometry(0.005, 0.005, 0.44), shaftMat, [
+          Math.sin(a) * 0.19,
+          0.045,
+          Math.cos(a) * 0.19
+        ]);
+        rib.rotation.y = a;
+        rib.rotation.x = 0.52;
+      }
+      addMesh(umbrella, new THREE.TorusGeometry(0.05, 0.007, 5, 12, Math.PI), shaftMat, [0.05, -0.82, 0]);
+      mergeChildMeshesByMaterial(umbrella);
+      collect(umbrella);
     }
 
     const mixer = new THREE.AnimationMixer(root);
@@ -322,6 +420,11 @@ export class CharacterFactory {
         headGroup.rotation.y += (yaw - headGroup.rotation.y) * ease;
         headGroup.rotation.x += (pitch - headGroup.rotation.x) * ease;
       }
+
+      if (umbrella) {
+        umbrella.rotation.z = -0.14 + Math.sin(eyeClock * 0.8) * 0.018;
+        umbrella.rotation.x = 0.06 + Math.sin(eyeClock * 0.55 + 1.2) * 0.012;
+      }
     };
 
     const obj = {
@@ -330,6 +433,8 @@ export class CharacterFactory {
       actions,
       head: headGroup,
       eyes,
+      umbrella,
+      phase: Math.random() * 10,
       get current() {
         return current;
       },
