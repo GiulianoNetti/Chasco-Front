@@ -70,3 +70,15 @@ test('migration tolerates partial or malformed states', () => {
   const oddQueue = migrateState({ queue: [null, 7, { id: 'x' }] });
   assert.deepEqual(oddQueue.queue, [null, 7, { id: 'x' }]);
 });
+
+test('legacy saves gain empty report snapshots without losing pending ones', () => {
+  const legacy = migrateState(legacySave());
+  assert.equal(legacy.lastDayReport, null);
+  assert.equal(legacy.lastNightReport, null);
+  const dayReport = { day: 2, net: 53 };
+  const nightReport = { day: 2, interest: 14 };
+  const pending = migrateState({ ...legacySave(), lastDayReport: dayReport, lastNightReport: nightReport });
+  assert.deepEqual(pending.lastDayReport, dayReport);
+  assert.deepEqual(pending.lastNightReport, nightReport);
+  assert.deepEqual(migrateState(pending), pending);
+});

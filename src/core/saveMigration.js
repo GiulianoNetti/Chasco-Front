@@ -32,6 +32,10 @@ export function migrateState(state) {
     });
     if (changed) next.queue = queue;
   }
+  // Report snapshots let a campaign resume on the exact report it was reading.
+  // Older saves simply have no pending report.
+  next.lastDayReport = state.lastDayReport ?? null;
+  next.lastNightReport = state.lastNightReport ?? null;
   next.version = SAVE_VERSION;
   return next;
 }

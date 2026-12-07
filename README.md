@@ -38,7 +38,7 @@ El resultado queda en `dist/`. Se puede publicar como sitio estático.
 npm test
 ```
 
-Son 49 pruebas de lógica pura: reglas, viajeros, documentos, desenlaces, matemática de cámara, migración de configuración y paridad de traducciones.
+Son 58 pruebas de lógica pura: reglas, viajeros, documentos, desenlaces, matemática de cámara, migración de configuración y de partidas, y paridad de traducciones.
 
 ---
 
@@ -70,9 +70,10 @@ Caminá hasta los objetos y usá `E`: heladera, cama, Timmy, teléfono, ropa, ju
 ## Qué contiene
 
 - **Garita en 3D**: cabina, ventanilla, cola exterior, lluvia, relámpagos, luces parpadeantes, polvo en suspensión, monitores y documentos físicos sobre el escritorio.
-- **Viajeros animados**: modelo GLB con animaciones de caminar, esperar, aceptar, negar y reaccionar. Caras, pelo, barbijo, lentes y gorra procedurales. Parpadeo y micro-movimientos de mirada.
+- **Viajeros animados**: modelo GLB con animaciones de caminar, esperar, aceptar, negar y reaccionar. Caras, pelo, barbijo, lentes y gorra procedurales. Parpadeo y micro-movimientos de mirada. Los rostros recurrentes recuerdan al jugador y no repiten su diálogo.
 - **Reglas cambiantes**: cada día agrega exigencias y excepciones. Los documentos muestran edad, origen, temperatura, síntomas, permisos y motivos de viaje.
 - **Casa explorable**: cocina, mesa, habitación de Timmy, ropa, juguetes, consola y objetos personales. Comida, medicina, deuda, salud y vínculo con Timmy.
+- **Informes persistentes**: si cerrás la partida sobre el informe de la jornada o de la noche, al continuar volvés exactamente a ese informe, sin repetir penalizaciones ni saltarte consecuencias.
 - **Apuestas**: tragamonedas, ruleta rusa, deudas, usureros, venta de objetos de Timmy y una decisión irreversible que no se muestra de forma gráfica.
 - **Consecuencias**: despidos, quiebra económica, deuda impagable, deterioro familiar, colapso sanitario y trece desenlaces posibles.
 - **Registro de desenlaces**: la galería del título conserva los finales vistos y el mejor puntaje de cada uno, aunque empieces una partida nueva.
@@ -129,7 +130,7 @@ assets-src/Xbot.glb       copia cruda del modelo extraído
 
 ## Guardado
 
-La partida y la configuración se guardan en `localStorage`:
+La partida se guarda después de cada decisión, cambio de escena e informe. La partida y la configuración se guardan en `localStorage`:
 
 - `chascomusFrontera_v3` — partida en curso
 - `chascomusFrontera_v3_settings` — idioma, audio, accesibilidad
