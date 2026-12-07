@@ -10,6 +10,7 @@ import {
 } from '../src/game/TravelerGenerator.js';
 import { evaluateTraveler, maxTestAge, requiresPermit } from '../src/game/RuleEngine.js';
 import { ORIGINS } from '../src/data/worldData.js';
+import { SPECIAL_TRAVELERS } from '../src/data/story.js';
 import { seeded } from './helpers.js';
 
 const originById = new Map(ORIGINS.map((o) => [o.id, o]));
@@ -96,6 +97,28 @@ test('special travellers appear once their day arrives', () => {
     seenSpecial = queue.some((t) => t.specialId);
   }
   assert.equal(seenSpecial, true);
+});
+
+test('seen special travellers never return in later queues', () => {
+  const rng = seeded(77);
+  const seen = SPECIAL_TRAVELERS.map((s) => s.id);
+  const state = { day: 7, storyFlags: { specialSeen: seen } };
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const queue = buildQueue(state, rng);
+    assert.equal(queue.some((t) => t.specialId), false);
+  }
+});
+
+test('special travellers keep their dialogue key for the HUD', () => {
+  const rng = seeded(404);
+  let special = null;
+  for (let attempt = 0; attempt < 80 && !special; attempt++) {
+    const queue = buildQueue(makeState(7), rng);
+    special = queue.find((t) => t.specialId) || null;
+  }
+  assert.ok(special);
+  assert.equal(special.specialLine, `special.${special.specialId}`);
+  assert.equal(special.specialLineShown, undefined);
 });
 
 test('event slot respects queue bounds', () => {

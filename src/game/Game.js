@@ -194,6 +194,18 @@ export class Game {
       this.showEnding(this.state.endingId || evaluateEnding(this.state, this.overallAccuracy()));
       return;
     }
+    // Reports are persisted before the overlay opens, so resuming must show
+    // the same report instead of re-applying night penalties or skipping it.
+    if (this.state.phase === 'report' && this.state.lastDayReport) {
+      this.openBoothReportScene();
+      this.presentDayReport(this.state.lastDayReport);
+      return;
+    }
+    if (this.state.phase === 'nightReport' && this.state.lastNightReport) {
+      this.openHomeScene();
+      this.presentNightReport(this.state.lastNightReport);
+      return;
+    }
     if (this.state.phase === 'home' || this.state.phase === 'report' || this.state.phase === 'nightReport') {
       this.goHome(true);
       return;
@@ -391,6 +403,25 @@ export class Game {
         () => this.ui.toast(this.locale.t('traveler.bribe', { amount: traveler.bribe }), 'amber'),
         1800
       );
+    }
+    // Recurring faces speak once and are then remembered by the campaign, so
+    // the same character does not reappear every day with the same line.
+    if (traveler.specialId) {
+      const flags = this.state.storyFlags;
+      flags.specialSeen = flags.specialSeen || [];
+      if (!flags.specialSeen.includes(traveler.specialId)) flags.specialSeen.push(traveler.specialId);
+      if (traveler.specialLine && !traveler.specialLineShown) {
+        const specialIndex = this.state.travelerIndex;
+        this.schedule(() => {
+          // The player may have stamped the file before the line lands.
+          if (this.state.travelerIndex !== specialIndex) return;
+          traveler.specialLineShown = true;
+          this.save.save(this.state);
+          this.ui.toast(this.locale.t(traveler.specialLine), 'amber');
+          this.audio?.ui?.();
+        }, 2300);
+      }
+      this.save.save(this.state);
     }
     if (!this.state.storyFlags.docsHintShown) {
       this.state.storyFlags.docsHintShown = true;
@@ -617,11 +648,30 @@ export class Game {
         m: this.state.indicators.medical
       }
     };
+    this.state.lastDayReport = report;
     this.save.save(this.state);
     this.refreshHud();
+    this.presentDayReport(report);
+  }
 
+  openBoothReportScene() {
+    this.buildBooth();
+    this.booth.setDay(this.state.day, this.alertLevel);
+    this.booth.setShiftOver(true);
+    this.world.setScene(this.booth);
+    this.ui.showBoothHud();
+    this.ui.clearTraveler();
+    this.ui.setDecisionEnabled(false);
+    this.ui.setPrompt(this.locale.t('prompt.doorOpen'));
+    this.audio?.setScene?.('booth');
+    this.refreshHud();
+  }
+
+  presentDayReport(report) {
+    const state = this.state;
     const early = this.earlyEndingId();
     this.ui.showDayReport(report, () => {
+      state.lastDayReport = null;
       if (early) {
         this.showEnding(early);
       } else {
@@ -746,9 +796,28 @@ export class Game {
     state.lastNightReport = report;
     state.phase = 'nightReport';
     this.save.save(state);
+    this.presentNightReport(report);
+  }
 
+  openHomeScene() {
+    const state = this.state;
+    this.buildHouse();
+    this.house.setNight(state.day);
+    this.house.refreshSold(state.soldItems);
+    this.house.setTimmyState(state);
+    this.world.setScene(this.house);
+    this.ui.showHomeHud();
+    this.ui.clearTraveler();
+    this.ui.setPrompt(null);
+    this.audio?.setScene?.('house');
+    this.refreshHud();
+  }
+
+  presentNightReport(report) {
+    const state = this.state;
     const early = this.earlyEndingId();
     this.ui.showNightReport(report, () => {
+      state.lastNightReport = null;
       if (early) {
         this.showEnding(early);
         return;
@@ -1214,6 +1283,11 @@ export class Game {
     }
     if (this.state.phase === 'home') {
       if (id === 'timmy') this.talkTimmy();
+      if (id === 'homeDoor') {
+        this.ui.toast(this.locale.t('home.door.locked'), 'amber');
+        this.audio?.error?.();
+        return;
+      }
       if (id === 'fridge') {
         this.ui.toast(
           this.state.fed

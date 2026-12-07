@@ -103,6 +103,7 @@ export const initialGameState = () => ({
   eventDone: false,
   currentEvent: null,
   storyFlags: {},
+  lastDayReport: null,
   lastNightReport: null,
   createdAt: Date.now(),
   updatedAt: Date.now()
