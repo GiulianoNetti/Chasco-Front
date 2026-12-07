@@ -16,18 +16,19 @@
   <div id="app">
     <canvas id="world" aria-label="Escena 3D"></canvas>
     <div class="screen-fx" aria-hidden="true"></div>
-    <div id="ui" aria-live="polite">
+    <div id="ui">
       <div id="hud" class="hud hidden"></div>
-      <div id="prompt" class="prompt hidden"></div>
+      <div id="prompt" class="prompt hidden" role="status" aria-live="polite"></div>
       <div id="pointer-hint" class="pointer-hint hidden" role="status"></div>
-      <div id="toasts" class="toasts"></div>
+      <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
       <div id="overlay" class="overlay-root"></div>
-      <div id="loading" class="loading">
+      <div id="loading" class="loading" role="status" aria-live="polite">
         <div class="loading-inner">
           <div class="loading-mark">CF</div>
           <div class="loading-title">CHASCOMÚS <span>FRONTERA</span></div>
           <div class="loading-bar"><i></i></div>
           <div class="loading-text">Cargando el puesto de control…</div>
+          <div class="loading-tip">Consejo: compará el DNI con el certificado antes de sellar.</div>
           <div class="loading-sub">SULTXY · THREE.JS</div>
         </div>
       </div>

@@ -47,7 +47,15 @@ html, body {
 
 body { user-select: none; }
 button { font: inherit; color: inherit; }
-button:focus-visible { outline: 1px solid var(--amber-bright); outline-offset: 3px; }
+button:focus-visible,
+input:focus-visible,
+[role="group"]:focus-visible {
+  outline: 1px solid var(--amber-bright);
+  outline-offset: 3px;
+}
+.menu-entry:focus-visible {
+  outline-offset: -2px;
+}
 ::selection { background: var(--amber); color: #111; }
 
 #app { position: fixed; inset: 0; }
@@ -151,7 +159,16 @@ button:focus-visible { outline: 1px solid var(--amber-bright); outline-offset: 3
   color: var(--ink-dim);
 }
 .loading-text.error { color: #e0857b; text-transform: none; letter-spacing: 0.04em; line-height: 1.6; }
-.loading-sub { margin-top: 22px; font-size: 9px; letter-spacing: 0.3em; color: var(--ink-faint); }
+.loading-tip {
+  min-height: 2.4em;
+  margin-top: 10px;
+  font-size: 9px;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+  transition: opacity 0.2s var(--ease);
+}
+.loading-sub { margin-top: 18px; font-size: 9px; letter-spacing: 0.3em; color: var(--ink-faint); }
 
 /* ── Toasts ──────────────────────────────────────────────────────────────── */
 
@@ -1560,6 +1577,7 @@ body.reduced-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
 
 /* ── Ending ─────────────────────────────────────────────────────────────── */
 

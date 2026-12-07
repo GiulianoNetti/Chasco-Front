@@ -11,6 +11,7 @@ import {
 } from '../core/utils.js';
 
 const ALERT_KEYS = ['alert.1', 'alert.2', 'alert.3', 'alert.4'];
+const LOADING_TIP_KEYS = ['loading.tip', 'loading.tip.2', 'loading.tip.3'];
 
 const make = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -89,12 +90,71 @@ export class UI {
     this.slotsTable = new SlotsTable({ locale, audio });
     this.rouletteTable = new RouletteTable({ locale, audio });
 
-    if (this.loading) this.loading.classList.remove('hidden');
+    if (this.loading) {
+      this.loading.classList.remove('hidden');
+      this._loadingTipIndex = 0;
+      this._loadingTipTimer = null;
+      const text = this.loading.querySelector('.loading-text');
+      if (text) text.textContent = this.locale.t('loading.model');
+      this._applyLoadingTip();
+    }
     document.body.classList.toggle('reduced-motion', Boolean(this.settings.reducedMotion));
 
     document.addEventListener('pointerdown', () => {
       this.audio?.init?.(this.audio.currentScene || 'menu');
     }, { once: true });
+
+    // One delegated pair of listeners gives every button, menu entry and
+    // segmented control a click and a quiet hover tick without touching each
+    // overlay builder. Capture phase so re-rendered nodes still sound right.
+    this._lastHoverSound = 0;
+    document.addEventListener('pointerover', (event) => {
+      const control = event.target?.closest?.('button, .menu-entry, .segment, [data-menu]');
+      if (!control || control.disabled) return;
+      if (event.relatedTarget && control.contains(event.relatedTarget)) return;
+      const now = performance.now();
+      if (now - this._lastHoverSound < 60) return;
+      this._lastHoverSound = now;
+      this.audio?.hover?.();
+    }, true);
+    document.addEventListener('click', (event) => {
+      const control = event.target?.closest?.('button, .menu-entry, .segment, [data-menu]');
+      if (!control || control.disabled) return;
+      this.audio?.ui?.();
+    }, true);
+    // Sliders and toggles commit on change; that is the right moment for a
+    // single tick instead of one per pixel of drag.
+    document.addEventListener('change', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      if (input.type !== 'range' && input.type !== 'checkbox') return;
+      this.audio?.ui?.();
+    }, true);
+    // Arrow keys walk the title and pause menus. Native Tab still works.
+    document.addEventListener('keydown', (event) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      const menu = event.target?.closest?.('.title-menu, .pause-menu');
+      if (!menu) return;
+      const items = [...menu.querySelectorAll('button:not([disabled]):not([hidden])')]
+        .filter((item) => item.offsetParent !== null);
+      if (!items.length) return;
+      const index = items.indexOf(document.activeElement);
+      let next = index;
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = items.length - 1;
+      else if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
+      else if (event.key === 'ArrowUp') next = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+      event.preventDefault();
+      items[next]?.focus();
+    });
+  }
+
+  _applyLoadingTip() {
+    if (!this.loading) return;
+    const tip = this.loading.querySelector('.loading-tip');
+    if (!tip) return;
+    const key = LOADING_TIP_KEYS[this._loadingTipIndex % LOADING_TIP_KEYS.length];
+    tip.textContent = this.locale.t(key);
   }
 
   // ── Overlay plumbing ─────────────────────────────────────────────────────
@@ -103,12 +163,42 @@ export class UI {
     this.onOverlayState?.(this.stack.length > 0);
   }
 
-  _open(kind, node, { closable = true, onClose = null } = {}) {
+  _open(kind, node, { closable = true, onClose = null, autoFocus = null } = {}) {
+    const previousFocus = document.activeElement;
+    if (kind !== 'title') {
+      node.setAttribute('role', 'dialog');
+      node.setAttribute('aria-modal', 'true');
+      const heading = node.querySelector('h1, h2, h3');
+      if (heading) node.setAttribute('aria-label', heading.textContent.trim());
+    }
+    if (!node.hasAttribute('tabindex')) node.setAttribute('tabindex', '-1');
     this.overlay.appendChild(node);
     this.overlay.classList.add('open');
-    this.stack.push({ kind, node, closable, onClose });
+    this.stack.push({ kind, node, closable, onClose, previousFocus });
     this._notify();
+    // Settings and documents are explored with the mouse; everything else
+    // starts on its first control so Escape/Tab/arrow keys work immediately.
+    const containerFocus = kind === 'settings' || kind === 'documents';
+    requestAnimationFrame(() => {
+      if (!node.isConnected) return;
+      const target = autoFocus || (containerFocus ? null : this._firstFocusable(node)) || node;
+      target.focus?.({ preventScroll: true });
+    });
     return node;
+  }
+
+  _firstFocusable(root) {
+    if (!root) return null;
+    return root.querySelector(
+      'button:not([disabled]):not([hidden]), [href], input:not([disabled]):not([hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+  }
+
+  _restoreFocus(entry) {
+    const previous = entry?.previousFocus;
+    if (!previous || previous === document.body || !previous.isConnected) return;
+    if (entry.node.contains(previous)) return;
+    previous.focus?.({ preventScroll: true });
   }
 
   _removeTop(invoke = false) {
@@ -117,6 +207,7 @@ export class UI {
     entry.node.remove();
     if (!this.stack.length) this.overlay.classList.remove('open');
     if (invoke) entry.onClose?.();
+    this._restoreFocus(entry);
     this._notify();
   }
 
@@ -126,6 +217,7 @@ export class UI {
     const [entry] = this.stack.splice(idx, 1);
     entry.node.remove();
     if (!this.stack.length) this.overlay.classList.remove('open');
+    this._restoreFocus(entry);
     this._notify();
     return true;
   }
@@ -175,6 +267,12 @@ export class UI {
     const label = this.loading.querySelector('.loading-text');
     if (label && text) label.textContent = text;
     this.setLoadingProgress(0.04);
+    this._applyLoadingTip();
+    clearInterval(this._loadingTipTimer);
+    this._loadingTipTimer = setInterval(() => {
+      this._loadingTipIndex = (this._loadingTipIndex + 1) % LOADING_TIP_KEYS.length;
+      this._applyLoadingTip();
+    }, 2600);
   }
 
   setLoadingProgress(progress) {
@@ -187,6 +285,8 @@ export class UI {
   hideLoading() {
     if (!this.loading) return;
     this.setLoadingProgress(1);
+    clearInterval(this._loadingTipTimer);
+    this._loadingTipTimer = null;
     this.loading.classList.add('done');
     setTimeout(() => this.loading.classList.add('hidden'), 650);
   }
@@ -699,7 +799,7 @@ export class UI {
       node.classList.remove('show');
       setTimeout(() => node.remove(), 450);
     }, 4600);
-    this.audio?.ui?.();
+    this.audio?.notify?.(tone);
   }
 
   // ── Documents ────────────────────────────────────────────────────────────
@@ -1283,11 +1383,18 @@ export class UI {
     });
     node.querySelector('[data-test-sound]').addEventListener('click', () => {
       this.audio?.init?.(this.audio.currentScene || 'menu');
-      this.audio?.ui?.();
       this.audio?.stamp?.();
     });
     node.querySelector('[data-delete]').addEventListener('click', () => {
-      this.onDeleteSave?.();
+      this.showConfirm({
+        title: this.locale.t('menu.deleteSave'),
+        text: this.locale.t('menu.deleteConfirm'),
+        acceptLabel: this.locale.t('common.confirm'),
+        declineLabel: this.locale.t('menu.cancel'),
+        danger: true,
+        tone: 'red',
+        onAccept: () => this.onDeleteSave?.()
+      });
     });
     node.querySelector('[data-close]').addEventListener('click', () => this.closeTopOverlay());
     this._open('settings', node, { closable: true });
@@ -1311,7 +1418,6 @@ export class UI {
   _setSetting(partial) {
     this.settings = { ...this.settings, ...partial };
     this.onSettingsChange?.(partial);
-    this.audio?.ui?.();
   }
 
   showPause() {
@@ -1491,10 +1597,12 @@ export class UI {
     document.documentElement.lang = this.lang;
     if (this.hudMode) this._buildHud();
     this._renderPrompt();
+    this._applyLoadingTip();
   }
 
   onLanguageChanged() {
     this.lang = this.locale.lang;
+    this._applyLoadingTip();
     const hasSettings = this.stack.some((entry) => entry.kind === 'settings');
     if (this.titleState) {
       this.showTitle(this.titleState);

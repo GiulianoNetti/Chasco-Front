@@ -282,8 +282,31 @@ export class AudioManager {
 
   ui() {
     if (!this.ctx) return;
+    // Clicks bubble through both the delegated UI listener and the panel's
+    // own handler. A short throttle keeps that from stacking into a louder
+    // double tick.
+    const now = performance.now();
+    if (now - (this._lastUiSound || 0) < 45) return;
+    this._lastUiSound = now;
     this._tone({ freq: 880, duration: 0.045, type: 'square', gain: 0.05, target: 'ui' });
     this._noise({ duration: 0.03, gain: 0.04, freq: 3000, type: 'highpass', target: 'ui' });
+  }
+
+  /** Very quiet tick for pointer hover on menu entries and buttons. */
+  hover() {
+    if (!this.ctx) return;
+    this._tone({ freq: 1460, duration: 0.026, type: 'sine', gain: 0.014, target: 'ui' });
+  }
+
+  /**
+   * Soft two-step cue for toasts and world notifications. It is deliberately
+   * quieter and lower than `ui()` so it never doubles as a button click.
+   */
+  notify(tone = 'neutral') {
+    if (!this.ctx) return;
+    const base = tone === 'red' || tone === 'danger' ? 392 : tone === 'amber' ? 493.88 : 587.33;
+    this._tone({ freq: base, duration: 0.1, type: 'triangle', gain: 0.028, target: 'ui' });
+    this._tone({ freq: base * 1.5, duration: 0.13, type: 'triangle', gain: 0.02, delay: 0.075, target: 'ui' });
   }
 
   paper() {
@@ -375,6 +398,14 @@ export class AudioManager {
   heartbeat() {
     this._tone({ freq: 58, duration: 0.16, type: 'sine', gain: 0.2, slide: 36 });
     this._tone({ freq: 52, duration: 0.22, type: 'sine', gain: 0.14, slide: 32, delay: 0.18 });
+  }
+
+  radio() {
+    if (!this.ctx) return;
+    // Short static burst + a faint carrier tone, like tuning a booth radio.
+    this._noise({ duration: 0.28, gain: 0.07, freq: 2800, type: 'bandpass', q: 0.8, target: 'sfx' });
+    this._noise({ duration: 0.12, gain: 0.03, freq: 700, type: 'lowpass', target: 'sfx' });
+    this._tone({ freq: 220, duration: 0.18, type: 'triangle', gain: 0.012, target: 'sfx' });
   }
 
   siren() {

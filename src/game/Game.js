@@ -86,8 +86,9 @@ export class Game {
     window.addEventListener('keydown', (event) => {
       if (event.repeat) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-      if (!this.state) return;
       const key = event.code;
+      // Escape must keep working on the title screen, where no campaign state
+      // exists yet but Settings/Credits/Endings can still be open.
       if (key === 'Escape') {
         if (performance.now() - (this._pauseOpenedAt || 0) < 260) {
           event.preventDefault();
@@ -96,12 +97,13 @@ export class Game {
         if (this.ui.isOverlayOpen()) {
           this.ui.closeTopOverlay();
           event.preventDefault();
-        } else if (this.state.phase !== 'menu' && !this.paused) {
+        } else if (this.state && this.state.phase !== 'menu' && !this.paused) {
           this.pause();
           event.preventDefault();
         }
         return;
       }
+      if (!this.state) return;
       if (this.state.phase === 'work' && !this.paused && !this.ui.isBlockingInput()) {
         if (key === 'KeyQ' || key === 'KeyD') {
           // D is also movement, so only Q toggles documents to avoid surprises.
@@ -1198,7 +1200,7 @@ export class Game {
       if (id === 'docs') this.toggleDocuments();
       if (id === 'rules') this.openRules();
       if (id === 'radio') {
-        this.audio?.siren?.();
+        this.audio?.radio?.();
         this.ui.toast(this.locale.t('news.' + (1 + Math.floor(Math.random() * 6))), 'neutral');
       }
       if (id === 'monitor') {
@@ -1334,7 +1336,9 @@ export class Game {
 
   deleteSave() {
     this.save.clear();
-    this.ui.toast(this.locale.t('settings.saved'), 'neutral');
+    this.ui.toast(this.locale.t('menu.deleted'), 'neutral');
+    // Refresh title so "Continuar" disappears immediately.
+    if (!this.state) this.backToTitle();
   }
 
   // ── Ending ───────────────────────────────────────────────────────────────

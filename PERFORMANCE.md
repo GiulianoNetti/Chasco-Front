@@ -36,6 +36,18 @@ Variación: menú −51,6 % de draw calls; garita −66,2 % de draw calls y −6
 | Garita | 155 | 151 | 103 | 45 | 43 | 11 grupos / 126 mallas |
 | Casa | 154 | 154 | 132 | 59 | 53 | 9 grupos / 112 mallas |
 
+### Instant?nea post Fase 5 (mismo m?todo, Medio, DPR 1, un cuadro)
+
+Medida durante la verificaci?n de las fases 4/5 (personajes/escenas) con el mismo `composer.render()` y `renderer.info` reseteado. Incluye personajes en escena, paraguas, ondulaciones de lluvia y detalles nuevos; por eso la garita sube respecto de la foto post-fusi?n de la fase 3, pero sigue dentro del presupuesto de draw calls.
+
+| Escena | Draw calls | Tri?ngulos | Luces con sombra | Shadow casters | Notas |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Men? | 129 | 415.825 | 1 | 17 | NPCs de men? con paraguas activos. |
+| Garita | 328 | 639.216 | 1 | 19 | Incluye viajero en cola y efectos de lluvia; sigue ? 400 calls. |
+| Casa | 192 | 319.305 | 2 | 18 | Medida sin Timmy instanciado (`buildHouse()` + `setScene` para no mutar la partida). |
+
+Estas cifras no son FPS. El costo por NPC (Xbot ?49k tri?ngulos) sigue siendo la deuda principal de tri?ngulos.
+
 ## Cambios aplicados
 
 - **Fusión estática por firma de material** (`src/world/mergeStatic.js`): agrupa mallas opacas estáticas con geometría y material equivalentes, hornea la matriz de mundo y las dibuja como una sola malla. Respeta objetos registrados, interactuables, skinned meshes, instancias, transparencias, morph targets y materiales con hooks personalizados.
@@ -50,11 +62,14 @@ Medido con `npm run build`. Comprimido y sin comprimir se registran por separado
 
 | Artefacto | Sin comprimir | Gzip |
 | --- | ---: | ---: |
-| Entrada del juego (después) | 275,54 kB | 85,33 kB |
-| Three.js (después) | 608,49 kB | 155,33 kB |
-| CSS (después) | 66,53 kB | 13,63 kB |
-| Total JS inicial (después) | 884,03 kB | 240,66 kB |
-| Entrada única (antes de la fase) | 877,88 kB | 238,54 kB |
+| Entrada del juego (fase 3) | 275,54 kB | 85,33 kB |
+| Three.js (fase 3) | 608,49 kB | 155,33 kB |
+| CSS (fase 3) | 66,53 kB | 13,63 kB |
+| Total JS inicial (fase 3) | 884,03 kB | 240,66 kB |
+| Entrada del juego (actual, fases 4-6) | 285,11 kB | 88,55 kB |
+| Three.js (actual) | 609,46 kB | 155,61 kB |
+| CSS (actual) | 66,95 kB | 13,75 kB |
+| Total JS inicial (actual) | 961,52 kB | 257,91 kB |
 
 El total gzip inicial apenas cambia (+2,12 kB por el encabezado del chunk), pero la entrada real que bloquea el primer render baja de 238,54 kB a 85,33 kB y Three.js queda en caché aparte. El tamaño inicial sigue por debajo de la referencia de 300 kB gzip.
 
